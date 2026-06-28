@@ -96,9 +96,9 @@ equivalent martingale ("risk-neutral") measure $\mathbb{Q}$ under which the pric
 of any attainable contingent claim equals the expectation of its discounted
 payoff. For an option with payoff $\Phi(\cdot)$ and maturity $T$,
 
-$$
-V = e^{-rT}\,\mathbb{E}^{\mathbb{Q}}\!\left[\,\Phi\big(\{S_t\}_{0\le t\le T}\big)\,\right].
-$$
+```math
+V = e^{-rT} \, \mathbb{E}^{\mathbb{Q}} \left[ \Phi\big( \lbrace S_t \rbrace_{0 \le t \le T} \big) \right].
+```
 
 The discount factor $e^{-rT}$ converts the expected future payoff into present
 value at the risk-free rate. The defining feature of $\mathbb{Q}$ is that the
@@ -111,16 +111,16 @@ The underlying is assumed to follow Geometric Brownian Motion, the canonical
 continuous-time model of an equity price. Under $\mathbb{Q}$ it satisfies the
 stochastic differential equation
 
-$$
-dS_t = r\,S_t\,dt + \sigma\,S_t\,dW_t .
-$$
+```math
+dS_t = r \, S_t \, dt + \sigma \, S_t \, dW_t .
+```
 
 An application of Itô's lemma yields the exact solution
 
-$$
-S_T = S_0 \exp\!\left[\Big(r - \tfrac{1}{2}\sigma^2\Big)T + \sigma\sqrt{T}\,Z\right],
+```math
+S_T = S_0 \exp\left[ \Big( r - \tfrac{1}{2}\sigma^2 \Big) T + \sigma \sqrt{T} \, Z \right],
 \qquad Z \sim \mathcal{N}(0,1).
-$$
+```
 
 Two consequences are central to what follows. First, the terminal price is
 *lognormally* distributed, so its density is positively skewed: the asset cannot
@@ -134,17 +134,17 @@ the full trajectory.
 For a vanilla European option the expectation in Section 2.2 admits the
 closed-form Black–Scholes solution. With
 
-$$
+```math
 d_1 = \frac{\ln(S_0/K) + (r + \tfrac{1}{2}\sigma^2)T}{\sigma\sqrt{T}},
 \qquad d_2 = d_1 - \sigma\sqrt{T},
-$$
+```
 
 the call and put prices are
 
-$$
-C = S_0\,\Phi(d_1) - K e^{-rT}\Phi(d_2), \qquad
-P = K e^{-rT}\Phi(-d_2) - S_0\,\Phi(-d_1),
-$$
+```math
+C = S_0 \, \Phi(d_1) - K e^{-rT} \Phi(d_2), \qquad
+P = K e^{-rT} \Phi(-d_2) - S_0 \, \Phi(-d_1),
+```
 
 where $\Phi$ denotes the standard normal cumulative distribution function. This
 solution serves as the analytical *ground truth* against which the Monte Carlo
@@ -152,19 +152,19 @@ estimator is validated in Section 4.2.
 
 ### 2.5 The Monte Carlo estimator and its variance
 
-Let $Y_i = e^{-rT}\,\Phi(S_T^{(i)})$ be the discounted payoff of the $i$-th
+Let $Y_i = e^{-rT} \Phi(S_T^{(i)})$ be the discounted payoff of the $i$-th
 simulated path. The crude Monte Carlo estimator and its standard error are
 
-$$
+```math
 \hat{V}_N = \frac{1}{N}\sum_{i=1}^{N} Y_i,
 \qquad
 \widehat{\mathrm{se}}(\hat{V}_N) = \frac{s_Y}{\sqrt{N}},
-$$
+```
 
 where $s_Y$ is the sample standard deviation of the $Y_i$. The estimator is
 unbiased and, by the Central Limit Theorem, approximately normal for large $N$,
 which justifies the reported 95% confidence interval
-$\hat{V}_N \pm 1.96\,\widehat{\mathrm{se}}$. Crucially, the error decays as
+$\hat{V}_N \pm 1.96 \widehat{\mathrm{se}}$. Crucially, the error decays as
 $N^{-1/2}$; obtaining one additional digit of accuracy therefore requires roughly
 one hundred times as many paths. This slow convergence motivates variance
 reduction.
@@ -181,11 +181,11 @@ simulation cost.
 **Control variates.** Let $X$ be a quantity correlated with the payoff whose
 expectation is known exactly. The estimator
 
-$$
-\hat{V}^{\,\mathrm{cv}} = \overline{Y} - \beta\big(\overline{X} - \mathbb{E}[X]\big),
+```math
+\hat{V}^{\mathrm{cv}} = \overline{Y} - \beta \big( \overline{X} - \mathbb{E}[X] \big),
 \qquad
 \beta = \frac{\mathrm{Cov}(Y, X)}{\mathrm{Var}(X)},
-$$
+```
 
 is unbiased for any $\beta$ and attains minimum variance at the value above. Here
 $X$ is taken to be the discounted terminal price, for which the martingale
@@ -197,10 +197,10 @@ The Greeks quantify the sensitivity of the option value to its inputs and are
 indispensable for hedging. The first- and second-order sensitivities to the
 underlying price are
 
-$$
+```math
 \Delta = \frac{\partial V}{\partial S}, \qquad
 \Gamma = \frac{\partial^2 V}{\partial S^2},
-$$
+```
 
 while $\nu = \partial V/\partial\sigma$ (Vega), $\Theta = \partial V/\partial t$,
 and $\rho = \partial V/\partial r$ measure sensitivity to volatility, the passage
@@ -245,9 +245,9 @@ numbers** — the same random seed is reused across the bumped scenarios so that
 stochastic noise cancels in the difference, dramatically reducing the variance of
 the sensitivity estimates. For example, Delta is approximated by
 
-$$
+```math
 \hat{\Delta} \approx \frac{\hat{V}(S_0 + h) - \hat{V}(S_0 - h)}{2h}.
-$$
+```
 
 All stochastic routines are seeded, rendering every reported figure exactly
 reproducible.
@@ -259,9 +259,9 @@ reproducible.
 ### 4.1 Experimental setup
 
 The framework is exercised on a live market snapshot of Apple Inc. (AAPL) taken in
-late June 2026. The estimated parameters are a spot price of $S_0 = \$283.78$, an
-annualised volatility of $\sigma = 23.68\%$, and a risk-free rate of $r = 4.37\%$.
-The reference contract is a 90-day European call struck at $K = \$290$ — that is,
+late June 2026. The estimated parameters are a spot price $S_0$ of <span>$</span>283.78,
+an annualised volatility $\sigma$ of 23.68%, and a risk-free rate $r$ of 4.37%. The
+reference contract is a 90-day European call struck at $K$ = <span>$</span>290 — that is,
 slightly out-of-the-money. The complete console report produced by the engine is
 reproduced below.
 
@@ -333,8 +333,9 @@ percentile envelope estimated from 20,000 paths.*
 right-skewed (lognormal) rather than symmetric. The expected terminal price,
 $\mathbb{E}[S_T]$, lies marginally above the spot, consistent with the risk-free
 drift. The shaded (in-the-money) region carries an estimated probability of
-$\Pr(S_T > K) \approx 44\%$; the option's value is, in essence, the
-probability-weighted average distance into this region, discounted to the present.
+approximately 44% that the option finishes in the money (that is, $S_T > K$); the
+option's value is, in essence, the probability-weighted average distance into this
+region, discounted to the present.
 
 ![Figure 2](images/terminal_distribution.png)
 
@@ -399,7 +400,7 @@ spot.*
 **Figure 6** provides the economic context by relating the option's price to the
 profit-and-loss realised at expiry. The profit profile is the terminal payoff
 displaced downward by the premium computed above, so the long call becomes
-profitable only beyond a break-even of approximately $\$302$ (the strike plus the
+profitable only beyond a break-even of approximately <span>$</span>302 (the strike plus the
 premium): a correct directional view is insufficient unless the move exceeds the
 cost of the option. The loss is bounded below by the premium, whereas the upside
 is unbounded.
@@ -410,12 +411,12 @@ is unbounded.
 long call and long put. Shading distinguishes profit (green) from loss (red).*
 
 Finally, the framework prices two path-dependent contracts that lack an elementary
-closed form. The arithmetic-average **Asian** call is valued at $\$5.67$,
+closed form. The arithmetic-average **Asian** call is valued at <span>$</span>5.67,
 substantially below the vanilla call: averaging the price over the option's life
 attenuates the influence of extreme terminal values and thus lowers the value of
 the convex payoff. The **up-and-out barrier** call, which is extinguished if the
-price ever reaches $\$340.54$ (an event with estimated probability $11.5\%$), is
-likewise cheaper than the vanilla, since the holder forfeits precisely the most
+price ever reaches <span>$</span>340.54 (an event with estimated probability of about 11.5%),
+is likewise cheaper than the vanilla, since the holder forfeits precisely the most
 favourable trajectories. Both results are economically coherent and illustrate the
 principal advantage of the Monte Carlo approach.
 
