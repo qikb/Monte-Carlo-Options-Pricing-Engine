@@ -1,0 +1,49 @@
+
+========================================================================
+MONTE CARLO OPTIONS PRICING ENGINE - AAPL
+========================================================================
+Data source:                 manual inputs supplied by the user
+Stock Price (S):             $200.00
+Strike Price (K):            $205.00
+Time to Expiry:              90 calendar days (0.2466 years)
+Risk-Free Rate (r):          4.25%
+Volatility (sigma):          24.00%
+Simulations:                 100,000
+Time Steps per Path:         62
+Random Seed:                 42
+------------------------------------------------------------------------
+OPTION VALUE ESTIMATES
+------------------------------------------------------------------------
+Monte Carlo Call Price:      $8.2646
+Monte Carlo Put Price:       $11.0025
+Call Std. Error:             $0.0442
+Put Std. Error:              $0.0440
+Call 95% Confidence Int.:    [$8.1779, $8.3513]
+Put 95% Confidence Int.:     [$10.9162, $11.0888]
+Black-Scholes Call Price:    $8.2076
+Black-Scholes Put Price:     $11.0706
+------------------------------------------------------------------------
+SIMULATED TERMINAL PRICE DISTRIBUTION
+------------------------------------------------------------------------
+Mean Terminal Price:         $202.2333
+Median Terminal Price:       $200.8169
+5th / 50th / 95th Percentile:$165.1134 / $200.8169 / $244.3875
+Prob. Call Finishes ITM:     43.13%
+Prob. Put Finishes ITM:      56.87%
+------------------------------------------------------------------------
+BLACK-SCHOLES GREEKS
+------------------------------------------------------------------------
+Greek                 Call           Put
+Delta               0.4762       -0.5238
+Gamma               0.0167        0.0167
+Theta/day          -0.0629       -0.0392
+Vega/1% vol         0.3955        0.3955
+Rho/1% rate         0.2146       -0.2856
+------------------------------------------------------------------------
+PLAIN-ENGLISH INTERPRETATION
+------------------------------------------------------------------------
+A call delta of 0.48 means the call is expected to move about $0.48 for a $1 move in the stock, holding the other inputs constant.
+A put delta of -0.52 means the put tends to gain value when the stock falls.
+The call theta of $-0.0629 per day estimates daily time decay from being one day closer to expiration.
+Vega of $0.3955 means a one-percentage-point increase in implied volatility would add roughly that amount to either option's value.
+========================================================================
