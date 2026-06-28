@@ -2,34 +2,36 @@
 Monte Carlo Options Pricing Engine
 ==================================
 
-A quant-style options pricing toolkit built around risk-neutral Monte Carlo
-simulation of Geometric Brownian Motion (GBM).
+A framework for pricing equity options by risk-neutral Monte Carlo simulation of
+Geometric Brownian Motion (GBM). The accompanying report (README) documents the
+theory, methodology, and an empirical validation study.
 
-What this module adds on top of a "textbook" Monte Carlo script:
+The module provides, in addition to the canonical estimator:
 
-1.  Statistical rigour     - every Monte Carlo price is returned with a standard
-                             error and a 95% confidence interval, because an
-                             estimate without an error bar is not an estimate.
-2.  Variance reduction     - antithetic variates and a control variate (using
-                             the discounted terminal stock price, whose
-                             expectation is known exactly) to shrink the error
-                             for the same number of simulations.
-3.  Analytical benchmark   - closed-form Black-Scholes prices and Greeks so the
-                             Monte Carlo engine can be validated against a known
-                             answer for vanilla European options.
-4.  Exotic payoffs         - Asian (arithmetic-average) and barrier options,
-                             which generally have no clean closed form and are
-                             exactly where Monte Carlo earns its keep.
+1.  Error quantification   - every estimate is returned with a standard error and
+                             a 95% confidence interval, since a Monte Carlo price
+                             is a statistical estimate and should be reported as
+                             such.
+2.  Variance reduction     - antithetic variates and a control variate (the
+                             discounted terminal price, whose expectation equals
+                             the spot exactly), which reduce the estimator
+                             variance for a fixed number of paths.
+3.  Analytical benchmark   - closed-form Black-Scholes prices and Greeks against
+                             which the simulator is validated for vanilla European
+                             contracts.
+4.  Path-dependent payoffs - Asian (arithmetic-average) and barrier options,
+                             which lack an elementary closed form and motivate the
+                             use of simulation.
 5.  Monte Carlo Greeks     - finite-difference (bump-and-revalue) sensitivities
-                             computed with common random numbers, compared
-                             against the Black-Scholes closed form.
-6.  Live or offline data   - pulls spot, historical volatility and the risk-free
-                             rate from Yahoo Finance, with a graceful synthetic
-                             fallback so the engine still runs without a network.
+                             computed with common random numbers, compared with
+                             the Black-Scholes closed form.
+6.  Data acquisition       - retrieval of the spot, the historical volatility, and
+                             the risk-free rate from Yahoo Finance, with a
+                             deterministic synthetic fallback for offline use.
 
-The maths
----------
-Under the risk-neutral measure the stock price solves the SDE
+Theory
+------
+Under the risk-neutral measure Q the underlying price solves the SDE
 
         dS_t = r S_t dt + sigma S_t dW_t,
 
@@ -37,13 +39,13 @@ whose exact solution at horizon t is the lognormal random variable
 
         S_t = S_0 * exp( (r - 0.5 * sigma^2) t + sigma * W_t ),   W_t ~ N(0, t).
 
-An option price is the discounted, risk-neutral expectation of its payoff,
+By risk-neutral valuation the option price is the discounted expectation of its
+payoff,
 
-        price = e^{-rT} * E[ payoff(path) ],
+        V = e^{-rT} * E^Q[ payoff(path) ],
 
-which Monte Carlo estimates by averaging the payoff over many simulated paths.
-
-Author:  quant-in-training
+which Monte Carlo estimates by averaging the discounted payoff over simulated
+paths. See the README for derivations and references.
 """
 
 from __future__ import annotations
