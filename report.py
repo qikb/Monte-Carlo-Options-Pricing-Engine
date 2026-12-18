@@ -11,7 +11,8 @@ import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.lines import Line2D
+from matplotlib.patches import Ellipse, Rectangle
 from matplotlib.ticker import FuncFormatter, PercentFormatter
 
 from pricing import EXAMPLE, METHODS, black_scholes, simulate, terminal_prices
@@ -21,10 +22,23 @@ PATHS = 100_000
 SEED = 42
 REPEATS = 100
 BUDGETS = (2_000, 5_000, 10_000, 25_000, 50_000, 100_000)
-INK, MUTED, GRID = "#162E43", "#486379", "#DEE6E9"
-CALL, PUT, BLUE = "#007866", "#B94423", "#295892"
-LABELS = {"plain": "Independent", "paired": "Paired", "control": "Paired + control"}
+# Chart conventions from Morgan Stanley's February 28, 2025 board materials
+# (SEC exhibit 99(c)(13), pp. 14, 26, 29 and 32). See the README for the filing.
+BLUE, CYAN, RED = "#005A9C", "#009ACD", "#B4141C"
+RULE, GRID = "#969696", "#C7C7C7"
+LEFT, RIGHT = 0.055, 0.945
+LABELS = {
+    "plain": "Independent draws",
+    "paired": "Antithetic pairs",
+    "control": "Pairs with control variate and parity",
+}
 MONEY = FuncFormatter(lambda x, _: f"${x:,.0f}")
+TYPE = {
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Arial", "Liberation Sans", "DejaVu Sans"],
+    "font.size": 11,
+    "text.parse_math": False,
+}
 
 
 def table(filename, columns, rows):
@@ -35,33 +49,72 @@ def table(filename, columns, rows):
         writer.writerows(rows)
 
 
-def figure(number, title, subtitle, height=5.4):
-    """Return a figure with a shared heading and a short description of the experiment."""
+def rule(fig, x1, y1, x2, y2, color=RULE, width=0.65):
+    """Draw a rule between two figure-relative points and return nothing."""
+    fig.add_artist(Line2D([x1, x2], [y1, y2], color=color, lw=width, solid_capstyle="butt"))
+
+
+def figure(number, title, source, note, height=6.4):
+    """Build a numbered exhibit with a title, source and note. Return the figure."""
     fig = plt.figure(figsize=(11, height), facecolor="white")
-    fig.text(
-        0.055,
-        1 - 0.34 / height,
-        f"{number:02d}   /   AAPL    +    EUROPEAN OPTIONS",
-        fontsize=10,
-        color=CALL,
-        weight="bold",
-    )
-    fig.text(0.055, 1 - 0.78 / height, title, fontsize=21, color=INK, weight="bold")
-    fig.text(0.055, 1 - 1.13 / height, subtitle, fontsize=12, color=MUTED, parse_math=False)
+    fig.text(LEFT, 1 - 0.31 / height, "Monte Carlo Options Pricing Engine", size=13)
+    rule(fig, LEFT, 1 - 0.46 / height, RIGHT, 1 - 0.46 / height)
+    y = 1 - 0.72 / height
+    fig.add_artist(Ellipse((0.032, y), 0.37 / 11, 0.37 / height, color=CYAN))
+    fig.text(0.032, y, str(number), ha="center", va="center", color="white", size=15, weight="bold")
+    fig.text(LEFT, y, title, va="center", fontsize=22, weight="bold")
+
+    for dy, label, text in [(0.65, "Source:", source), (0.48, "Note:", note)]:
+        fig.text(LEFT, dy / height, label, size=9, weight="bold")
+        fig.text(0.11, dy / height, text, size=9)
+    rule(fig, LEFT, 0.36 / height, RIGHT, 0.36 / height)
+    fig.text(RIGHT - 0.033, 0.15 / height, "EUROPEAN OPTIONS ANALYSIS", ha="right", size=9)
+    fig.text(RIGHT, 0.15 / height, str(number), ha="right", size=9)
     return fig
 
 
-def style(ax):
-    """Give the supplied plot light horizontal guides and legible ticks."""
-    ax.spines[:].set_visible(False)
+def band(fig, left, right, title, units):
+    """Place the page 32 comparison header and unit label over a chart."""
+    y = 1 - 1.37 / fig.get_figheight()
+    fig.add_artist(Rectangle((left, y), right - left, 0.29 / fig.get_figheight(), color=BLUE))
+    fig.text(
+        (left + right) / 2,
+        y + 0.145 / fig.get_figheight(),
+        title,
+        size=11.5,
+        color="white",
+        weight="bold",
+        ha="center",
+        va="center",
+    )
+    fig.text(left, y - 0.22 / fig.get_figheight(), units, size=10.5)
+
+
+def style(ax, guides=False):
+    """Format the given axes with a thin baseline and optional horizontal bar-chart guides."""
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.spines["bottom"].set(color=GRID, linewidth=0.8)
+    ax.tick_params(length=0, labelsize=10.5, pad=6)
     ax.set_axisbelow(True)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.tick_params(colors=MUTED, length=0, labelsize=11, pad=7)
+    if guides:
+        ax.grid(axis="y", color=GRID, linewidth=0.6)
+
+
+def legend(fig, ax):
+    """Place the series from one axis in a single legend above the source notes."""
+    fig.legend(
+        *ax.get_legend_handles_labels(),
+        loc="center",
+        ncol=3,
+        frameon=False,
+        bbox_to_anchor=(0.5, 1.02 / fig.get_figheight()),
+        fontsize=11,
+    )
 
 
 def save(fig, name):
     """Write a sharp PNG from the supplied figure and close it."""
-    fig.savefig(OUTPUT / name, dpi=170)
+    fig.savefig(OUTPUT / name, dpi=200)
     plt.close(fig)
 
 
@@ -71,70 +124,59 @@ def payoff_figure(c):
     above = np.mean(samples > c.strike)
     fig = figure(
         1,
-        "Why the call costs more than the put",
-        f"Spot ${c.spot:.2f}    /    Strike ${c.strike:.0f}    /    {c.days} days    /    {PATHS:,} simulated prices",
-        7.0,
+        "AAPL Stock Price Distribution and Option Payoffs",
+        f"Monte Carlo simulation of {PATHS:,} risk-neutral stock prices (seed {SEED}).",
+        "The dashed line marks the strike. Payoffs exclude the premium. Simulated frequencies are not market forecasts.",
+        height=7.6,
     )
-    top = fig.add_axes([0.09, 0.535, 0.86, 0.235])
-    bottom = fig.add_axes([0.09, 0.16, 0.86, 0.26], sharex=top)
-    edges = np.arange(176, 344, 2)
-    counts, _ = np.histogram(samples, edges)
-    top.bar(
-        edges[:-1] + 1,
-        counts / PATHS,
-        width=1.85,
-        color=np.where(edges[:-1] < c.strike, PUT, CALL),
-        alpha=0.88,
-    )
-    top.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-    top.tick_params(labelbottom=False)
-    top.text(
-        0,
-        1.07,
-        "Share of simulations per $2 interval",
-        transform=top.transAxes,
-        weight="bold",
-        color=INK,
-        size=11,
-    )
-    for x, pct, name, color in [
-        (180, 1 - above, "below strike", PUT),
-        (289, above, "above strike", CALL),
-    ]:
-        top.text(x, 0.029, f"{pct:.1%}", size=17, weight="bold", color=color)
-        top.text(x, 0.023, name, size=11, color=color)
-    bottom.text(
-        0,
-        1.07,
-        "Exercise payoff per share",
-        transform=bottom.transAxes,
-        weight="bold",
-        color=INK,
-        size=11,
-    )
-    s = np.linspace(175, 345, 681)
-    for y, color in [(np.maximum(c.strike - s, 0), PUT), (np.maximum(s - c.strike, 0), CALL)]:
-        bottom.fill_between(s, y, color=color, alpha=0.09)
-        visible = (y > 0) | (s == c.strike)
-        bottom.plot(s[visible], y[visible], lw=2.6, color=color)
-    bottom.text(183, 47, "Put payoff", color=PUT, weight="bold", size=12)
-    bottom.text(285, 94, "Call payoff", color=CALL, weight="bold", size=12)
-    bottom.text(c.strike + 3, 95, "Strike  $220", color=INK, size=11)
-    bottom.set_ylim(0, 127)
-    for ax in (top, bottom):
-        style(ax)
-        ax.axvline(c.strike, color=INK, lw=1.3, ls=(0, (4, 3)))
-        ax.set_xlim(176, 342)
-    bottom.xaxis.set_major_formatter(MONEY)
-    bottom.yaxis.set_major_formatter(MONEY)
-    bottom.set_xlabel("Stock price at expiration", labelpad=9, color=INK, size=12)
     fig.text(
-        0.055,
-        0.023,
-        "Risk-neutral simulation. The histogram shows the central price range. Payoffs exclude the premium.",
-        size=10,
-        color=MUTED,
+        LEFT,
+        0.845,
+        f"European Options | ${c.spot:.2f} Spot Price | ${c.strike:g} Strike | {c.days} Days to Expiration",
+        size=14,
+        color=CYAN,
+        weight="bold",
     )
+    top = fig.add_axes([0.104, 0.545, 0.835, 0.20])
+    bottom = fig.add_axes([0.104, 0.157, 0.835, 0.235], sharex=top)
+    for y, heading, units in [
+        (0.79, "Stock Price at Expiration", "Share of simulations in each $2 interval"),
+        (0.445, "Payoff at Expiration", "Dollars per share"),
+    ]:
+        fig.text(LEFT, y, heading, color=CYAN, weight="bold", size=12)
+        fig.text(LEFT, y - 0.029, units, size=10.5)
+
+    # Include every draw and put the strike on a bin boundary.
+    low = 20 * np.floor(samples.min() / 20)
+    high = 20 * np.ceil(samples.max() / 20)
+    edges = np.arange(low, high + 2, 2)
+    counts, _ = np.histogram(samples, edges)
+    top.bar(edges[:-1] + 1, counts / PATHS, width=1.7, color=BLUE)
+    top.set_yticks(np.arange(0, 0.051, 0.01))
+    top.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    top.text(
+        0.975,
+        0.88,
+        f"Below strike:  {1 - above:.1%}\nAbove strike:  {above:.1%}",
+        transform=top.transAxes,
+        va="top",
+        ha="right",
+        linespacing=1.45,
+        size=11,
+        bbox={"boxstyle": "square,pad=0.5", "fc": "white", "ec": BLUE, "lw": 1.4, "ls": "--"},
+    )
+    bottom.plot([low, c.strike], [c.strike - low, 0], color=RED, lw=2.2)
+    bottom.plot([c.strike, high], [0, high - c.strike], color=BLUE, lw=2.5)
+    bottom.text(low + 8, c.strike - low + 5, "Put", weight="bold", color=RED)
+    bottom.text(high - 30, high - c.strike - 5, "Call", weight="bold", color=BLUE)
+    bottom.set_ylim(0, high - c.strike)
+    bottom.yaxis.set_major_formatter(MONEY)
+    for ax in (top, bottom):
+        style(ax, guides=True)
+        ax.axvline(c.strike, color=CYAN, lw=1.5, ls="--")
+    bottom.set_xticks(np.arange(low, high + 1, 20))
+    bottom.set_xlim(low, high)
+    bottom.xaxis.set_major_formatter(MONEY)
     save(fig, "payoffs.png")
 
 
@@ -144,12 +186,14 @@ def convergence(c):
     rows = []
     fig = figure(
         2,
-        "How much does the simulation miss by?",
-        f"Call price error in cents    /    {REPEATS} seeds per point    /    Lower is better",
+        "AAPL Call Pricing Error by Simulation Method",
+        f"Monte Carlo estimates compared with Black-Scholes over {REPEATS} random seeds per method and budget.",
+        "Both axes use logarithmic scales. The simulation budget includes pilot draws for the control variate.",
     )
-    ax = fig.add_axes([0.09, 0.20, 0.65, 0.515])
+    band(fig, LEFT, RIGHT, "Root Mean Squared Error vs. Black-Scholes", "Cents per share")
+    ax = fig.add_axes([0.102, 0.29, 0.795, 0.42])
     style(ax)
-    for method, color, marker in zip(METHODS, (MUTED, BLUE, CALL), ("s", "D", "o")):
+    for method, color in zip(METHODS, (RED, CYAN, BLUE)):
         series = []
         for paths in BUDGETS:
             runs = [simulate(c, paths, seed, method) for seed in range(REPEATS)]
@@ -173,34 +217,35 @@ def convergence(c):
                 )
                 if leg == "call":
                     series.append(rmse * 100)
-        ax.plot(BUDGETS, series, color=color, marker=marker, ms=7, linewidth=2.4)
+        ax.plot(
+            BUDGETS,
+            series,
+            color=color,
+            lw=2.6 if method == "control" else 1.9,
+            marker="o",
+            ms=4,
+            clip_on=False,
+            label=LABELS[method],
+        )
         ax.annotate(
-            f"{LABELS[method]}\n{series[-1]:.2f} cents",
+            f"{series[-1]:.2f}",
             (BUDGETS[-1], series[-1]),
-            xytext=(14, 0),
+            xytext=(9, 0),
             textcoords="offset points",
             va="center",
             color=color,
-            size=12,
+            size=11,
             weight="bold",
         )
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_xticks(BUDGETS, [f"{n // 1000}k" for n in BUDGETS])
-    ax.set_yticks([0.3, 1, 3, 10, 30], ["0.3", "1", "3", "10", "30"])
+    ax.set_xticks(BUDGETS, [f"{n:,}" for n in BUDGETS])
+    ax.set_yticks([0.3, 1, 3, 10, 30, 50], ["0.3", "1", "3", "10", "30", "50"])
     ax.minorticks_off()
-    ax.set_xlim(1750, 103000)
-    ax.set_ylim(0.23, 63)
-    ax.set_xlabel(
-        "Total simulated prices per run, including the pilot", size=12, color=INK, labelpad=10
-    )
-    fig.text(
-        0.055,
-        0.034,
-        "Both axes use a log scale. Error is the root mean squared difference from the formula price.",
-        color=MUTED,
-        size=10,
-    )
+    ax.set_xlim(BUDGETS[0], BUDGETS[-1])
+    ax.set_ylim(0.26, 55)
+    ax.set_xlabel("Simulated stock prices per run", labelpad=6, size=11)
+    legend(fig, ax)
     save(fig, "convergence.png")
     table(
         "convergence.csv",
@@ -231,46 +276,72 @@ def price_scenarios(c):
     grid = np.array([r[2] for r in rows]).reshape(len(vols), len(spots))
     fig = figure(
         3,
-        "What changes the price of the call?",
-        "Black-Scholes price per share    /    $220 strike    /    90 days left    /    All other inputs held fixed",
-        6,
+        "AAPL Call Price Sensitivity Analysis",
+        "Black-Scholes calculations using the fixed AAPL example.",
+        "The circled cell is the base case. Only the stock price and annual volatility change across the table.",
+        height=6.8,
     )
-    ax = fig.add_axes([0.13, 0.16, 0.83, 0.575])
-    cmap = LinearSegmentedColormap.from_list("price", ["#F1F7F6", "#A9DED2", "#308E84", "#0D3946"])
-    ax.imshow(grid, cmap=cmap, aspect="auto", vmin=0)
-    ax.set_xticks(range(len(spots)), [f"${s:g}" for s in spots])
-    ax.set_yticks(range(len(vols)), [f"{v * 100:g}%" for v in vols])
-    ax.set_ylabel("Annual volatility", color=INK, size=12, labelpad=9)
-    ax.set_xlabel("Stock price today", color=INK, size=12, labelpad=9)
-    ax.tick_params(labelsize=11, colors=MUTED, length=0, pad=8)
-    ax.spines[:].set_visible(False)
-    for (i, j), value in np.ndenumerate(grid):
-        selected = vols[i] == c.vol and spots[j] == c.spot
-        ax.add_patch(
-            plt.Rectangle(
-                (j - 0.5, i - 0.5),
-                1,
-                1,
-                fill=False,
-                ec=PUT if selected else "white",
-                lw=3 if selected else 1,
-                zorder=4 if selected else 2,
-            )
-        )
-        label = f"${value:.2f}" if value >= 0.005 else "<$0.01"
-        ax.text(
-            j,
-            i,
-            label,
-            va="center",
-            ha="center",
-            color="white" if value > 0.66 * grid.max() else INK,
-            size=11.5,
-            weight="bold" if selected else "normal",
-        )
     fig.text(
-        0.055, 0.027, "The outlined cell uses the original example inputs.", color=PUT, size=10
+        LEFT,
+        0.824,
+        "European Call | Stock Price and Annual Volatility",
+        color=CYAN,
+        weight="bold",
+        size=14,
     )
+    rule(fig, 0.255, 0.765, 0.255, 0.153, GRID)
+    for x, text in [(LEFT, "Key Assumptions"), (0.28, "Implied Call Value")]:
+        fig.text(x, 0.745, text, weight="bold", color=CYAN, size=12)
+    fig.text(0.28, 0.712, "Dollars per share", size=10.5)
+    inputs = [
+        ("Spot price", f"${c.spot:.2f}"),
+        ("Annual volatility", f"{c.vol:.2%}"),
+        ("Strike price", f"${c.strike:.2f}"),
+        ("Time to expiration", f"{c.days} days"),
+        ("Risk-free rate", f"{c.rate:.2%}"),
+        ("Dividend yield", f"{c.dividend:.2%}"),
+    ]
+    for i, (label, value) in enumerate(inputs):
+        y = 0.675 - i * 0.092
+        fig.text(LEFT, y, "\u2022", color=CYAN, weight="bold")
+        fig.text(LEFT + 0.014, y, label, size=11)
+        fig.text(LEFT + 0.014, y - 0.035, value, weight="bold", size=11)
+
+    # Group the spot columns under one heading, as in the sensitivity exhibit.
+    ax = fig.add_axes([0.28, 0.153, RIGHT - 0.28, 0.535])
+    ax.set_axis_off()
+    nrows, ncols = grid.shape
+    ax.set_xlim(-1.24, ncols)
+    ax.set_ylim(nrows, -1.95)
+    ax.add_patch(Rectangle((0, -1.95), ncols, 0.69, fc="#F4F0DF"))
+    ax.hlines([-1.95, -1.26], 0, ncols, color=RULE, lw=0.7)
+    ax.text(ncols / 2, -1.61, "AAPL Stock Price", weight="bold", va="center", ha="center")
+    ax.text(-0.62, -0.63, "Annual\nVolatility", size=10, weight="bold", va="center", ha="center")
+    for j, spot in enumerate(spots):
+        ax.text(j + 0.5, -0.63, f"${spot:g}", ha="center", va="center", size=10.5, weight="bold")
+    base_row, base_col = vols.index(c.vol), spots.index(c.spot)
+    ax.axhspan(base_row, base_row + 1, color="#C9EFFF", lw=0)
+    ax.hlines(range(nrows + 1), -1.24, ncols, color=RULE, lw=0.65, clip_on=False)
+    for i, vol in enumerate(vols):
+        ax.text(
+            -0.62,
+            i + 0.5,
+            f"{vol:.2%}",
+            ha="center",
+            va="center",
+            weight="bold" if i == base_row else "normal",
+        )
+    for (i, j), value in np.ndenumerate(grid):
+        ax.text(
+            j + 0.5,
+            i + 0.5,
+            f"${value:.2f}" if value >= 0.005 else "<$0.01",
+            ha="center",
+            va="center",
+            size=10.5,
+            weight="bold" if i == base_row else "normal",
+        )
+    ax.add_patch(Ellipse((base_col + 0.5, base_row + 0.5), 0.96, 0.71, fill=False, ec=RED, lw=1.5))
     save(fig, "scenarios.png")
 
 
@@ -278,43 +349,40 @@ def greeks(c):
     """Plot delta and gamma for three expiries at the saved strike, volatility and carry."""
     fig = figure(
         4,
-        "How does time left change the call's sensitivity?",
-        "Call sensitivities by time to expiry    /    Dashed lines mark the $220 strike",
-        5.6,
+        "AAPL Call Sensitivities by Time to Expiration",
+        f"Black-Scholes calculations at {c.vol:.2%} annual volatility, a {c.rate:.2%} rate and a {c.dividend:.2%} dividend yield.",
+        f"The dashed line marks the ${c.strike:g} strike. Gamma measures how quickly delta changes as the stock price moves.",
+        height=6.0,
     )
     spots = np.linspace(165, 285, 481)
-    left = fig.add_axes([0.085, 0.205, 0.385, 0.44])
-    right = fig.add_axes([0.57, 0.205, 0.385, 0.44])
-    for days, color in [(7, PUT), (30, BLUE), (90, CALL)]:
+    left = fig.add_axes([0.099, 0.31, 0.365, 0.38])
+    right = fig.add_axes([0.566, 0.31, 0.365, 0.38])
+    band(fig, LEFT, 0.481, "Call Delta", "Change in call value per $1 move in the stock")
+    band(fig, 0.519, RIGHT, "Call Gamma", "Change in delta per $1 move in the stock")
+    for days, color in [(7, BLUE), (30, RED), (90, CYAN)]:
         stats = [black_scholes(replace(c, spot=s, days=days)) for s in spots]
         for ax, name in ((left, "Delta"), (right, "Gamma")):
             ax.plot(
                 spots,
                 [value[name][0] for value in stats],
                 color=color,
-                lw=2.4,
+                lw=2.5 if days == 7 else 1.9,
                 label=f"{days} days",
             )
-    for ax, title in [(left, "Delta"), (right, "Gamma")]:
+    for ax in (left, right):
         style(ax)
-        ax.axvline(c.strike, lw=1.1, color=INK, ls="--")
-        ax.set_title(title, loc="left", color=INK, weight="bold", pad=9)
-        ax.set_xticks([180, 220, 260])
+        ax.axvline(c.strike, lw=1.0, color=RULE, ls="--", zorder=1)
+        ax.set_xlim(spots[0], spots[-1])
+        ax.set_xticks([180, 200, 220, 240, 260, 280])
         ax.xaxis.set_major_formatter(MONEY)
-        ax.set_ylim(bottom=-0.001)
-        ax.set_xlabel("Stock price today", labelpad=7, size=11, color=MUTED)
-    fig.legend(
-        *left.get_legend_handles_labels(),
-        loc="lower center",
-        frameon=False,
-        bbox_to_anchor=(0.5, 0.005),
-        ncol=3,
-        fontsize=11,
-        labelcolor=INK,
-    )
+        ax.set_xlabel("AAPL stock price", labelpad=6, size=11)
+    left.set_ylim(-0.015, 1.025)
+    right.set_ylim(-0.001, 0.085)
+    legend(fig, left)
     save(fig, "greeks.png")
 
 
+@matplotlib.rc_context(TYPE)
 def main():
     """Regenerate the example tables and graphics without making a market data request."""
     OUTPUT.mkdir(exist_ok=True)

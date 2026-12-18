@@ -65,7 +65,7 @@ I repeated each run with seeds 0 through 99 and compared the results with Black-
 
 Moving volatility from 16.13% to 17.13% raised the formula price of the call by about **15 cents**. That single input change mattered much more than the remaining simulation error. It also made me curious about what happens when the stock is closer to the strike.
 
-![Call prices for different stock prices and volatilities. The outlined cell marks the original AAPL inputs.](output/scenarios.png)
+![Call prices by stock price and volatility. The circled base case is $29.44 at a $246.63 stock price and 16.13% volatility.](output/scenarios.png)
 
 At a stock price of $220, moving from 12% to 35% volatility raises the call from $6.46 to $16.35. At $275, the same change takes it from $57.34 to $59.09. The option near the strike is much more sensitive to volatility in this example.
 
@@ -134,3 +134,5 @@ The [tests](test_pricing.py) cover numerical integration, all five Greeks using 
 The [engine](pricing.py) assumes constant volatility, rates and dividend yield. It does not model early exercise, individual dividend payments, jumps or a volatility surface. I use AAPL as the underlying for a hypothetical European contract. The script doesn't fetch a listed option premium, so matching Black-Scholes tells me how accurately I solved this model, not how closely it matches a trading price.
 
 I used [Ohio State's Black-Scholes notes](https://math.osu.edu/~ban.1/5632/black_scholes.pdf) for the pricing formulas and [Boyle, Broadie and Glasserman](https://business.columbia.edu/faculty/research/monte-carlo-methods-security-pricing-0) for the Monte Carlo methods.
+
+For the four figures, I followed the exhibit layouts in [Morgan Stanley's February 28, 2025 presentation to the Walgreens Boots Alliance board](https://www.sec.gov/Archives/edgar/data/1618921/000119312525135574/d946494dex99c13.htm). I used pages 14 and 26 for the sensitivity table, page 29 for the stacked charts and page 32 for the line charts. The numbers come from this project.
