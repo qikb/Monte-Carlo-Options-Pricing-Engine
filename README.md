@@ -134,5 +134,3 @@ The [tests](test_pricing.py) cover numerical integration, all five Greeks using 
 The [engine](pricing.py) assumes constant volatility, rates and dividend yield. It does not model early exercise, individual dividend payments, jumps or a volatility surface. I use AAPL as the underlying for a hypothetical European contract. The script doesn't fetch a listed option premium, so matching Black-Scholes tells me how accurately I solved this model, not how closely it matches a trading price.
 
 I used [Ohio State's Black-Scholes notes](https://math.osu.edu/~ban.1/5632/black_scholes.pdf) for the pricing formulas and [Boyle, Broadie and Glasserman](https://business.columbia.edu/faculty/research/monte-carlo-methods-security-pricing-0) for the Monte Carlo methods.
-
-For the four figures, I followed the exhibit layouts in [Morgan Stanley's February 28, 2025 presentation to the Walgreens Boots Alliance board](https://www.sec.gov/Archives/edgar/data/1618921/000119312525135574/d946494dex99c13.htm). I used pages 14 and 26 for the sensitivity table, page 29 for the stacked charts and page 32 for the line charts. The numbers come from this project.
